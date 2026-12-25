@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>До океана далеко</title>
+<meta name="claude:search" content="Интерактивный 3D-зин на черном фоне: книжка лежит в центре, открывается по клику и листается мышкой, клавишами или свайпом, страницы изгибаются. Справа внизу белый векторный плеер с обложкой, треки плавно сливаются при перелистывании, есть кнопка со снегом на фоне, а в меню-плейлисте можно выбрать свою песню. Макет фотосерии на 18 снимков, часть на весь разворот, обложка с красной полосой сверху и фотографией на всю страницу, в конце список песен, о контрасте зимней Москвы и серф-кофейни, вместо фотографий пока рисунки. Фотозин, 3D flipbook, photo book.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="lib/fonts.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#000;color:#fff;overflow:hidden;font:15px/1.4 Manrope,Arial,sans-serif;letter-spacing:-.02em}
+button{background:none;border:0;color:inherit;padding:0;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+button:disabled{opacity:.3;cursor:default}
+:focus-visible{outline:1px solid #fff;outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.2s}
+#snow.on{opacity:1}
+#flake{margin-left:8px;opacity:.55}#flake:hover,#flake[aria-pressed=true]{opacity:1}#flake[aria-pressed=true] svg{filter:drop-shadow(0 0 5px #fff)}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#stage canvas{display:block;width:100%;height:100%}
+#load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;padding:16px}
+#nav{position:fixed;left:20px;bottom:20px;display:flex;align-items:center;gap:4px}
+#where{min-width:96px;text-align:center;font-variant-numeric:tabular-nums}
+#player{position:fixed;right:24px;bottom:24px;display:flex;gap:14px;align-items:stretch;width:330px}
+#art{width:104px;height:104px;flex:none;border:1px solid #fff;padding:4px;display:block}
+#info{flex:1;display:flex;flex-direction:column}
+#name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#by{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctl{display:flex;margin:0 0 0 -11px;height:44px}
+#burger{margin-left:auto;margin-right:-11px;position:relative}
+#burger.own::after{content:"";position:absolute;right:7px;top:9px;width:7px;height:7px;border-radius:50%;background:#e40520}
+#menu{position:fixed;right:24px;bottom:148px;width:min(400px,calc(100vw - 32px));max-height:calc(100% - 172px);overflow:auto;background:#fff;color:#000;border:1px solid #000;box-shadow:0 10px 50px rgba(0,0,0,.45);padding:26px 24px 22px;scrollbar-width:thin}
+#menu[hidden]{display:none}
+#menu h2{font:400 44px/1 Oranienbaum,Georgia,serif;letter-spacing:0;text-align:center;text-transform:uppercase;margin:0 0 14px;transform:scaleX(.84)}
+#menu p{margin:0 0 16px;font-size:14px}
+#list{list-style:none;margin:0 0 14px;padding:0;border:1px solid #000}
+#list li+li{border-top:1px solid #000}
+#list button{width:100%;height:auto;min-height:46px;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 12px;text-align:left;font:inherit;font-size:13px;letter-spacing:inherit}
+#list b{font:400 19px/1.1 Oranienbaum,Georgia,serif;letter-spacing:0}
+#list span{flex:none}
+#list button:hover{background:#f1f1f1}
+#list button[aria-current=true]{background:#e40520;color:#fff}
+#back2{width:100%;height:44px;border:1px solid #000;border-radius:22px;font:inherit;letter-spacing:inherit}
+#back2:enabled{background:#000;color:#fff}
+#back2:disabled{opacity:1}
+#menu img{display:block;height:84px;margin:18px auto 0;filter:brightness(0)}
+#menu :focus-visible{outline-color:#000}#list button[aria-current=true]:focus-visible{outline-color:#fff;outline-offset:-4px}
+#seek{appearance:none;-webkit-appearance:none;width:100%;height:20px;margin:0;background:none;cursor:pointer;margin-top:auto}
+#seek::-webkit-slider-runnable-track{height:1px;background:linear-gradient(#fff,#fff) 0/var(--p,0%) 3px no-repeat,#fff}
+#seek::-moz-range-track{height:1px;background:#fff}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;margin-top:-4px;border-radius:50%;background:#000;border:1px solid #fff}
+#seek::-moz-range-thumb{width:7px;height:7px;border-radius:50%;background:#000;border:1px solid #fff}
+@media(max-width:700px){
+#player{width:auto;right:16px;bottom:16px;gap:4px;align-items:center}
+#art{width:60px;height:60px}
+#name,#by,#seek,#prev,#next{display:none}
+#burger{margin:0}#menu{right:16px;bottom:96px;max-height:calc(100% - 112px)}#where{min-width:58px;font-size:14px}#nav{left:0;gap:0}#nav button{width:38px}#flake{margin-left:0}#ctl button{width:38px}
+#ctl{margin:0}#info{order:-1}
+#nav{left:6px;bottom:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div id="stage"></div>
+<div id="load">До океана далеко</div>
+<nav id="nav" aria-label="Страницы">
+<button id="back" aria-label="Назад по страницам"><svg viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button>
+<span id="where" aria-live="polite">Обложка</span>
+<button id="fwd" aria-label="Вперед по страницам"><svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+<button id="flake" aria-pressed="false" aria-label="Снег" title="Снег"><svg viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500M4 11l3.400-.9-.9-3.400M20 13l-3.400.9.9 3.400M4 13l3.400.9-.9 3.400M20 11l-3.400-.9.9-3.400"/></svg></button>
+</nav>
+<section id="menu" aria-label="Плейлист" hidden>
+<h2 id="mt"></h2><p id="mp"></p>
+<ol id="list"></ol>
+<button id="back2"></button>
+<img id="ml" alt="Surf Coffee Propaganda Machine">
+</section>
+<section id="player" aria-label="Плеер">
+<canvas id="art" width="312" height="312"></canvas>
+<div id="info">
+<div id="name"></div><div id="by"></div>
+<div id="ctl">
+<button id="prev" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24"><path d="M19 5v14L8 12zM5 5v14"/></svg></button>
+<button id="play" aria-label="Играть"><svg viewBox="0 0 24 24"><path id="pi" d="M7 4v16l13-8z"/></svg></button>
+<button id="next" aria-label="Следующий трек"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg></button>
+<button id="burger" aria-label="Плейлист" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24"><path d="M4 6.500h16M4 12h16M4 17.500h16"/></svg></button>
+</div>
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="Позиция в треке">
+</div>
+</section>
+<script src="lib/three.min.js"></script>
+<script src="content.js"></script>
+<script src="beats.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="snow.js"></script>
+<script src="book.js"></script>
+</body>
+</html>
