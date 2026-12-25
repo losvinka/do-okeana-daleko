@@ -12,11 +12,20 @@ async function start(){
   const scene = new THREE.Scene(); renderer.setClearColor(0, 0); const cam = new THREE.PerspectiveCamera(FOV * 180 / Math.PI, 1, 3, 60), book = new THREE.Group(); scene.add(book);
   scene.add(new THREE.AmbientLight(0xffffff, .6)); const sun = new THREE.DirectionalLight(0xffffff, .46); sun.position.set(-3.5, 5, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.radius = 5; scene.add(sun);
   const leaves = [], edge = new THREE.MeshLambertMaterial({ color: 0xefefef });
+  // загрузка: сначала готовим первые листы и открываем зин, остальные страницы дорисовываем в фоне
+  const FIRST = Math.min(4, N), show = v => { $("fill").style.width = Math.max(4, v * 100) + "%"; $("left").textContent = Math.round(100 - v * 100); };
   for (let i = 0; i < N; i++){
-    const mats = []; for (const k of [0, 1]){ const t = new THREE.CanvasTexture(await drawPage(i * 2 + k)); t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); mats.push(new THREE.MeshLambertMaterial({ map: t })); }
+    const mats = [0, 1].map(() => new THREE.MeshLambertMaterial({ color: 0xffffff }));
     const hard = i === 0 || i === N - 1, T = .0146, geo = new THREE.BoxGeometry(W, H, T, SEG, 1, 1), mesh = new THREE.Mesh(geo, [edge, edge, edge, edge, mats[0], mats[1]]); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; book.add(mesh);
-    leaves.push({ mesh, base: geo.attributes.position.array.slice(), p: 0, to: 0, from: 0, t0: 0, dur: 0, hard, last: -1 });
-    $("load").textContent = `Собираю страницы: ${i + 1} из ${N}`; await new Promise(r => setTimeout(r));
+    leaves.push({ mesh, mats, base: geo.attributes.position.array.slice(), p: 0, to: 0, from: 0, t0: 0, dur: 0, hard, last: -1 });
+  }
+  const files = from => ZINE.pages.slice(...from).flatMap(p => JSON.stringify(p).match(/(?:photos|items)\/[^"]+|logo[^"/]*\.png|data:image[^"]+/g) || []);
+  async function paint(i){ const L = leaves[i]; L.ready = true; for (const k of [0, 1]){ const t = new THREE.CanvasTexture(await drawPage(i * 2 + k)); t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); L.mats[k].map = t; L.mats[k].needsUpdate = true; dirty = true; } }
+  { const need = files([0, FIRST * 2]), sum = need.length + FIRST; let done = 0; const step = () => show(++done / sum); need.forEach(f => loadImg(f).then(step)); for (let i = 0; i < FIRST; i++){ await paint(i); step(); await new Promise(r => setTimeout(r)); } }
+  async function rest(){
+    Player.load(0); files([FIRST * 2]).forEach(f => loadImg(f));
+    for (;;){ let i = -1; leaves.forEach((L, k) => { if (!L.ready && (i < 0 || Math.abs(k - at) < Math.abs(i - at))) i = k; }); if (i < 0) break; if (Math.abs(i - at) > 1 && (drag || leaves.some(L => L.dur))){ await new Promise(r => setTimeout(r, 120)); continue; } await paint(i); await new Promise(r => setTimeout(r, 40)); }
+    Player.preload();
   }
   const GAP = .015, px = new Float32Array(SEG + 1), pz = new Float32Array(SEG + 1), pa = new Float32Array(SEG + 1);
   function bend(L, i){
@@ -67,7 +76,9 @@ async function start(){
   stage.tabIndex = -1; stage.style.outline = "none"; const grab = () => { if (!document.hasFocus() || document.activeElement === document.body){ window.focus(); stage.focus({ preventScroll: true }); } };
   grab(); let tries = 0; const hold = setInterval(() => { if (document.hasFocus() || ++tries > 20) clearInterval(hold); else grab(); }, 200);
   document.documentElement.addEventListener("mouseenter", grab); addEventListener("pageshow", grab); document.addEventListener("visibilitychange", grab); document.addEventListener("pointerenter", grab); stage.addEventListener("pointerenter", grab);
-  addEventListener("resize", size); size(); label(); $("load").remove(); Player.preload();
+  addEventListener("resize", size); size(); label(); show(1); setTimeout(() => $("load").classList.add("done"), 350); setTimeout(() => $("load").remove(), 1200); rest();
+  // рукописная подсказка про снег: появляется один раз и уходит, если снег уже включили
+  { const h = $("hint"), b = $("flake"), off = () => h.classList.remove("on"); setTimeout(() => { if (Snow.on) return; const r = b.getBoundingClientRect(); h.style.left = r.left + r.width / 2 - 7 + "px"; h.classList.add("on"); setTimeout(off, 9000); }, 2600); b.addEventListener("click", off); addEventListener("resize", off); }
   let cx = 0, cy = 0;
   function frame(now){
     requestAnimationFrame(frame); if (!dirty) return; let busy = !!drag;

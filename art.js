@@ -186,7 +186,8 @@ function print(g, rows = 18, color = RED){
   for (let r = -1; r < rows; r++) for (let c = -2; c < 9; c++){ g.save(); g.translate(c * P + (r * 27) % P, r * 84 + 40); g.fill(one); g.restore(); }
 }
 function grain(g, w, h){ const c = sheet(256, 256), q = c.getContext("2d"), d = q.createImageData(256, 256), r = rnd(5); for (let i = 0; i < d.data.length; i += 4){ d.data[i] = d.data[i+1] = d.data[i+2] = r() * 255; d.data[i+3] = 17; } q.putImageData(d, 0, 0); g.fillStyle = g.createPattern(c, "repeat"); g.fillRect(0, 0, w, h); }
-function loadImg(src){ return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
+const IMGS = new Map(); function loadImg(src){ if (!IMGS.has(src)) IMGS.set(src, fetchImg(src)); return IMGS.get(src); }
+function fetchImg(src){ return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
 function coverFit(g, im, x, y, w, h, at = .5, ax = .5){ const k = Math.max(w / im.width, h / im.height), sw = w / k, sh = h / k; g.drawImage(im, (im.width - sw) * ax, (im.height - sh) * at, sw, sh, x, y, w, h); }
 function cut(im, c){ if (!im || !c) return im; const s = sheet(Math.round(im.width * c[2]), Math.round(im.height * c[3])); s.getContext("2d").drawImage(im, -im.width * c[0], -im.height * c[1]); return s; }
 // снимок целиком, без обрезки: вписывается в прямоугольник, возвращает свое место

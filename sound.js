@@ -30,10 +30,11 @@ const Player = {
     $("prev").onclick = () => this.manual(-1); $("next").onclick = () => this.manual(1);
     this.menu();
     $("seek").oninput = e => { const a = this.els[this.now]; if (a.duration){ a.currentTime = e.target.value / 1000 * a.duration; this.shift[this.now] = a.currentTime - this.air; } };
-    setInterval(() => this.tick(), 50); this.show(); this.load(0);
+    setInterval(() => this.tick(), 50); this.show();
   },
   // звук идет через Web Audio, чтобы плавный переход работал и на iPhone
-  load(i){ const a = this.els[i], t = ZINE.tracks[i]; return a.wait ||= (async () => { let u; if (t.src.startsWith("data:")) try { const [m, d] = t.src.split(","), raw = atob(d), b = new Uint8Array(raw.length); for (let k = 0; k < b.length; k++) b[k] = raw.charCodeAt(k); u = URL.createObjectURL(new Blob([b], { type: m.slice(5).split(";")[0] })); } catch (e) {} else if (t.src) try { const r = await fetch(t.src); u = r.ok ? URL.createObjectURL(await r.blob()) : ""; } catch (e) {} a.src = u || t.src || wav(t.make); })(); },
+  load(i){ const a = this.els[i], t = ZINE.tracks[i]; return a.wait ||= (async () => { let u; if (t.src.startsWith("data:")) try { const [m, d] = t.src.split(","), raw = atob(d), b = new Uint8Array(raw.length); for (let k = 0; k < b.length; k++) b[k] = raw.charCodeAt(k); u = URL.createObjectURL(new Blob([b], { type: m.slice(5).split(";")[0] })); } catch (e) {} else if (t.src) try { const q = await fetch(t.src, { headers: { Range: "bytes=0-1" } }); if (q.status === 206){ a.src = t.src; return; } q.body?.cancel(); // сервер отдает по частям: песня играет, не дожидаясь полной загрузки
+      const r = await fetch(t.src); u = r.ok ? URL.createObjectURL(await r.blob()) : ""; } catch (e) {} a.src = u || t.src || wav(t.make); })(); },
   async preload(){ for (let i = 0; i < this.els.length; i++){ await this.load(i); await new Promise(r => setTimeout(r, 30)); } },
   wire(){
     if (this.ctx || this.plain) return;
