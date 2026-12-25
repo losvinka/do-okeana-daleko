@@ -85,8 +85,8 @@ const Player = {
     const cur = this.els[this.now], ready = !cur.paused && !cur.seeking && cur.readyState > 2 && this.locked(cur, t), alone = !this.els.some((a, i) => i !== this.now && a.level > 0);
     this.els.forEach((a, i) => {
       const was = a.level || 0, up = this.on && i === this.now; if (up && !ready) return;
-      if (up) a.level = Math.min(1, was + dt / (alone && was < .02 || a.solo ? 1 : F)); else if (!this.on || ready) a.level = Math.max(0, was - dt / (this.on ? F : .5));
-      if (up && !was) a.solo = alone; if (a.level === 1) a.solo = false;
+      if (up) a.level = Math.min(1, was + dt / (alone && was < .02 || a.solo ? (this.greeted || !this.auto ? 1 : ZINE.intro) : F)); else if (!this.on || ready) a.level = Math.max(0, was - dt / (this.on ? F : .5));
+      if (up && !was) a.solo = alone; if (a.level === 1){ a.solo = false; this.greeted = true; }
       if (a.level !== was){ const v = Math.sin(Math.max(0, (a.level - gap) / (1 - gap)) * Math.PI / 2) ** 2 * (ZINE.tracks[i].vol || .76); if (this.plain) a.volume = v; else if (a.gain) a.gain.gain.linearRampToValueAtTime(v, this.ctx.currentTime + .08); }
       if (!up && !a.level && was){ a.pause(); this.shift[i] = this.ended === i ? undefined : a.currentTime - this.air; if (this.ended === i) this.ended = -1; a.playbackRate = 1; }
     });
