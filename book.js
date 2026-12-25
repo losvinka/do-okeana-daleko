@@ -52,7 +52,7 @@ async function start(){
   function onCover(e){ const v = [[0, -1], [0, 1], [W, -1], [W, 1]].map(c => book.localToWorld(new THREE.Vector3(c[0], c[1] * H / 2, .2)).project(cam)), X = v.map(q => (q.x + 1) / 2 * innerWidth), Y = v.map(q => (1 - q.y) / 2 * innerHeight); return e.clientX > Math.min(...X) && e.clientX < Math.max(...X) && e.clientY > Math.min(...Y) && e.clientY < Math.max(...Y); }
   let peeked = false; function peek(on){ if (at !== 0 || on === peeked || turning() || leaves[0].dur && leaves[0].from > .1) return; peeked = on; send(0, on ? .07 : 0, 1100); }
   $("fwd").onclick = next; $("back").onclick = prev;
-  addEventListener("keydown", e => { if (e.target.id === "seek") return; if (e.ctrlKey || e.metaKey || e.altKey) return;
+  addEventListener("keydown", e => { if (e.target.type === "range") return; if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.repeat) return; if (e.code === "Home"){ e.preventDefault(); return toCover(); } const space = e.code === "Space"; if (space && e.target.tagName === "BUTTON") return;
     if (["ArrowRight", "ArrowDown", "PageDown", "KeyD", "KeyS"].includes(e.code) || space && !e.shiftKey){ e.preventDefault(); next(); }
     else if (["ArrowLeft", "ArrowUp", "PageUp", "KeyA", "KeyW", "Backspace"].includes(e.code) || space){ e.preventDefault(); prev(); } });

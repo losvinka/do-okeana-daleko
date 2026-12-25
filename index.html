@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>До океана далеко</title>
-<meta name="claude:search" content="Интерактивный 3D-зин на черном фоне: книжка лежит в центре, открывается по клику и листается мышкой, клавишами или свайпом, страницы изгибаются. Справа внизу белый векторный плеер с обложкой, треки плавно сливаются при перелистывании, есть кнопка со снегом на фоне и подсказка к ней, а в меню-плейлисте можно выбрать свою песню. Макет фотосерии на 18 снимков, часть на весь разворот, обложка с красной полосой сверху и фотографией на всю страницу, в конце список песен, о контрасте зимней Москвы и серф-кофейни, вместо фотографий пока рисунки. Фотозин, 3D flipbook, photo book.">
+<meta name="claude:search" content="Интерактивный 3D-зин на черном фоне: книжка лежит в центре, открывается по клику и листается мышкой, клавишами или свайпом, страницы изгибаются. Справа внизу белый векторный плеер с обложкой, треки плавно сливаются при перелистывании, есть кнопка со снегом на фоне и подсказка к ней, а громкость регулируется ползунком, в меню-плейлисте можно выбрать свою песню. Макет фотосерии на 18 снимков, часть на весь разворот, обложка с красной полосой сверху и фотографией на всю страницу, в конце список песен, о контрасте зимней Москвы и серф-кофейни, вместо фотографий пока рисунки. Фотозин, 3D flipbook, photo book.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="touch.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,7 +39,7 @@ svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.4;stroke-linejoi
 #name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #by{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ctl{display:flex;margin:0 0 0 -11px;height:44px}
-#burger{margin-left:auto;margin-right:-11px;position:relative}
+#burger{margin-right:-11px;position:relative}
 #burger.own::after{content:"";position:absolute;right:7px;top:9px;width:7px;height:7px;border-radius:50%;background:#e40520}
 #menu{position:fixed;right:24px;bottom:148px;width:min(400px,calc(100vw - 32px));max-height:calc(100% - 172px);overflow:auto;background:#fff;color:#000;border:1px solid #000;box-shadow:0 10px 50px rgba(0,0,0,.45);padding:26px 24px 22px;scrollbar-width:thin}
 #menu[hidden]{display:none}
@@ -62,7 +62,19 @@ svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.4;stroke-linejoi
 #seek::-moz-range-track{height:1px;background:#fff}
 #seek::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;margin-top:-4px;border-radius:50%;background:#000;border:1px solid #fff}
 #seek::-moz-range-thumb{width:7px;height:7px;border-radius:50%;background:#000;border:1px solid #fff}
+#vol{position:relative;margin-left:auto}
+#pop{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);width:40px;height:156px;background:#000;border:1px solid #fff;z-index:2}
+#pop .loud{position:absolute;left:50%;top:50%;width:128px;height:38px;transform:translate(-50%,-50%) rotate(-90deg)}
+#pop[hidden]{display:none}
+#mvol{display:none}
+.loud{appearance:none;-webkit-appearance:none;width:100%;height:42px;margin:0;background:none;cursor:pointer;color:inherit}
+.loud::-webkit-slider-runnable-track{height:2px;background:linear-gradient(currentColor,currentColor) 0/var(--v,80%) 2px no-repeat,rgba(140,140,140,.55)}
+.loud::-moz-range-track{height:2px;background:rgba(140,140,140,.55)}
+.loud::-moz-range-progress{height:2px;background:currentColor}
+.loud::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-6.500px;border-radius:50%;background:currentColor;border:0}
+.loud::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:currentColor;border:0}
 @media(max-width:700px){
+#vol{display:none}#mvol{display:flex;align-items:center;gap:14px;margin:0 0 12px;font-size:14px}
 #player{width:auto;right:16px;bottom:16px;gap:4px;align-items:center}
 #art{width:60px;height:60px}
 #name,#by,#seek,#prev,#next{display:none}
@@ -86,6 +98,7 @@ svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.4;stroke-linejoi
 <section id="menu" aria-label="Плейлист" hidden>
 <h2 id="mt"></h2><p id="mp"></p>
 <ol id="list"></ol>
+<label id="mvol">Громкость <input class="loud" id="v2" type="range" min="0" max="100"></label>
 <button id="back2"></button>
 <img id="ml" alt="Surf Coffee Propaganda Machine">
 </section>
@@ -97,17 +110,19 @@ svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.4;stroke-linejoi
 <button id="prev" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24"><path d="M19 5v14L8 12zM5 5v14"/></svg></button>
 <button id="play" aria-label="Играть"><svg viewBox="0 0 24 24"><path id="pi" d="M7 4v16l13-8z"/></svg></button>
 <button id="next" aria-label="Следующий трек"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg></button>
+<div id="vol"><button id="loud" aria-label="Громкость" aria-expanded="false" aria-controls="pop" title="Громкость"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path id="w1" d="M15 9.500a3.600 3.600 0 0 1 0 5"/><path id="w2" d="M17.500 7a7.200 7.200 0 0 1 0 10"/><path id="w0" d="m15.500 9.700 4.600 4.600m0-4.600-4.600 4.600"/></svg></button>
+<div id="pop" hidden><input class="loud" id="v1" type="range" min="0" max="100" aria-label="Громкость"></div></div>
 <button id="burger" aria-label="Плейлист" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24"><path d="M4 6.500h16M4 12h16M4 17.500h16"/></svg></button>
 </div>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Позиция в треке">
 </div>
 </section>
 <script src="lib/three.min.js"></script>
-<script src="content.js?v=3"></script>
-<script src="beats.js?v=3"></script>
-<script src="art.js?v=3"></script>
-<script src="sound.js?v=3"></script>
-<script src="snow.js?v=3"></script>
-<script src="book.js?v=3"></script>
+<script src="content.js?v=4"></script>
+<script src="beats.js?v=4"></script>
+<script src="art.js?v=4"></script>
+<script src="sound.js?v=4"></script>
+<script src="snow.js?v=4"></script>
+<script src="book.js?v=4"></script>
 </body>
 </html>

@@ -41,7 +41,8 @@ const Player = {
     // файл, открытый с диска: браузер глушит Web Audio, поэтому громкость ведем у самого аудио
     if (location.protocol === "file:" || self.origin === "null"){ this.plain = true; this.els.forEach(a => { a.volume = 0; }); return; }
     const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C();
-    this.els.forEach((a, i) => { a.gain = this.ctx.createGain(); a.gain.gain.value = 0; this.ctx.createMediaElementSource(a).connect(a.gain).connect(this.ctx.destination); if (i !== this.now && a.src) a.play().then(() => { if (i !== this.now) a.pause(); }).catch(() => {}); });
+    this.main = this.ctx.createGain(); this.main.gain.value = this.master(); this.main.connect(this.ctx.destination);
+    this.els.forEach((a, i) => { a.gain = this.ctx.createGain(); a.gain.gain.value = 0; this.ctx.createMediaElementSource(a).connect(a.gain).connect(this.main); if (i !== this.now && a.src) a.play().then(() => { if (i !== this.now) a.pause(); }).catch(() => {}); });
   },
   // где песня была бы сейчас, если бы все это время играла в эфире
   spot(i){ const d = this.els[i].duration; this.shift[i] ??= (ZINE.tracks[i].cue || 0) - this.air; return d ? ((this.shift[i] + this.air) % d + d) % d : 0; },
@@ -71,10 +72,28 @@ const Player = {
   scored(s){ return ZINE.score[Math.min(s, ZINE.score.length - 1)]; },
   open(on){ this.$("menu").hidden = !on; this.$("burger").setAttribute("aria-expanded", on); },
   get opened(){ return !this.$("menu").hidden; },
+  // общая громкость: ползунок 0-100, на слух меняется ровно; выбор запоминается в браузере
+  loud: 80, master(){ return (this.loud / 100) ** 2 / .64 * .75; },
+  setLoud(n, keep){
+    this.loud = Math.max(0, Math.min(100, Math.round(n))); for (const id of ["v1", "v2"]){ const e = this.$(id); e.value = this.loud; e.style.setProperty("--v", this.loud + "%"); }
+    this.$("w0").style.display = this.loud ? "none" : ""; this.$("w1").style.display = this.loud ? "" : "none"; this.$("w2").style.display = this.loud > 50 ? "" : "none";
+    if (this.main) this.main.gain.setTargetAtTime(this.master(), this.ctx.currentTime, .04); if (this.plain) this.els.forEach(a => { a.volume = Math.min(1, (a.v || 0) * this.master()); });
+    if (keep) try { localStorage.setItem("zine-loud", this.loud); } catch (e) {}
+  },
+  pop(on){ this.$("pop").hidden = !on; this.$("loud").setAttribute("aria-expanded", on); if (on) this.open(false); },
+  volume(){
+    const $ = this.$; let n = null; try { n = localStorage.getItem("zine-loud"); } catch (e) {} this.setLoud(n === null || isNaN(n) ? 80 : +n);
+    for (const id of ["v1", "v2"]) $(id).oninput = e => this.setLoud(+e.target.value, true);
+    $("loud").onclick = () => this.pop($("pop").hidden);
+    addEventListener("pointerdown", e => { if (!$("pop").hidden && !$("vol").contains(e.target)){ this.pop(false); if (e.target.closest("#stage")) e.stopPropagation(); } }, true); // клик мимо закрывает и не листает
+    addEventListener("keydown", e => { if (e.key === "Escape" && !$("pop").hidden){ this.pop(false); $("loud").focus(); } });
+    addEventListener("pointerup", e => { if (e.target.type === "range") e.target.blur(); }); // после мышки стрелки снова листают зин
+    $("vol").addEventListener("wheel", e => { e.stopPropagation(); if (!$("pop").hidden) this.setLoud(this.loud - Math.sign(e.deltaY) * 4, true); }, { passive: true });
+  },
   menu(){
     const $ = this.$, list = $("list"); $("mt").textContent = ZINE.songsTitle; $("mp").textContent = ZINE.songsText; $("ml").src = ZINE.pages.find(p => p.kind === "tracks").logo;
     ZINE.tracks.forEach((t, i) => { const li = document.createElement("li"), b = document.createElement("button"), n = document.createElement("b"), w = document.createElement("span"); n.textContent = t.name; w.textContent = t.by; b.append(n, w); b.onclick = () => this.pick(i); li.append(b); list.append(li); });
-    $("burger").onclick = () => this.open(!this.opened); $("back2").onclick = () => this.restore();
+    this.volume(); $("burger").onclick = () => { this.pop(false); this.open(!this.opened); }; $("back2").onclick = () => this.restore();
     $("menu").addEventListener("wheel", e => e.stopPropagation()); addEventListener("keydown", e => { if (e.key === "Escape" && this.opened){ this.open(false); $("burger").focus(); } });
   },
   page(s){ this.spread = s; clearTimeout(this.timer); this.timer = setTimeout(() => { const t = this.scored(s); if (this.auto && t !== this.now){ this.quick = false; this.go(t); } }, 80); },
@@ -87,7 +106,7 @@ const Player = {
       const was = a.level || 0, up = this.on && i === this.now; if (up && !ready) return;
       if (up) a.level = Math.min(1, was + dt / (alone && was < .02 || a.solo ? (this.greeted || !this.auto ? 1 : ZINE.intro) : F)); else if (!this.on || ready) a.level = Math.max(0, was - dt / (this.on ? F : .5));
       if (up && !was) a.solo = alone; if (a.level === 1){ a.solo = false; this.greeted = true; }
-      if (a.level !== was){ const v = Math.sin(Math.max(0, (a.level - gap) / (1 - gap)) * Math.PI / 2) ** 2 * (ZINE.tracks[i].vol || .76); if (this.plain) a.volume = v; else if (a.gain) a.gain.gain.linearRampToValueAtTime(v, this.ctx.currentTime + .08); }
+      if (a.level !== was){ const v = Math.sin(Math.max(0, (a.level - gap) / (1 - gap)) * Math.PI / 2) ** 2 * (ZINE.tracks[i].vol || .76); a.v = v; if (this.plain) a.volume = Math.min(1, v * this.master()); else if (a.gain) a.gain.gain.linearRampToValueAtTime(v, this.ctx.currentTime + .08); }
       if (!up && !a.level && was){ a.pause(); this.shift[i] = this.ended === i ? undefined : a.currentTime - this.air; if (this.ended === i) this.ended = -1; a.playbackRate = 1; }
     });
     // песня подходит к концу: так же плавно заходим на следующую
